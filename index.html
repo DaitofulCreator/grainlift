@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Upscale photos 2× or 4× privately on your device. Compare and save a PNG or JPEG.">
+<title>Grainlift — Photo upscaler</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#21221e;--line:#d9d9d1;--hot:#ff612e;--paper:#f6f5ef}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px Arial,sans-serif}
+header,main,footer{width:min(1160px,92%);margin:auto}
+header,footer,.row,.brand,button,.flex,a{display:flex;align-items:center;gap:9px}
+header,footer,.row{justify-content:space-between}
+header{height:80px;border-bottom:1px solid var(--line)}
+.brand{font-weight:750;letter-spacing:-1.4px;font-size:26px}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.brand svg{width:33px;height:33px;fill:var(--hot);stroke:none}
+button,select,a{cursor:pointer;font:inherit;color:inherit;border:0;background:none;text-decoration:none}
+button,a{justify-content:center;font-weight:600}
+button:hover,a:hover{filter:brightness(.91);text-decoration:underline}
+button:disabled{cursor:wait;opacity:.58}
+header button,footer,.sub{font-size:14px;color:#5c5e55}
+h1{font-size:clamp(42px,5.6vw,76px);font-weight:600;line-height:1.04;letter-spacing:-.066em;margin:0}
+h1 span{color:var(--hot)}
+.intro{margin:clamp(30px,5vh,60px) 0 28px;align-items:end}
+.intro div{margin-bottom:6px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 338px;gap:24px}
+figure{margin:0;min-width:0;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:420px;overflow:hidden;border-radius:18px;background:#dfdfd7;isolation:isolate;--cut:48%}
+canvas{position:absolute;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.sample canvas{object-fit:cover}
+#after{clip-path:inset(0 0 0 var(--cut));background:#dfdfd7;image-rendering:auto}
+#divider{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:white;transform:translateX(-50%)}
+#divider b{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:white;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;box-shadow:0 3px 14px #0003}
+#divider svg{width:26px;height:26px}
+#split{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#stage:focus-within{outline:3px solid #14679d}
+.tag{position:absolute;top:18px;left:18px;padding:8px 12px;border-radius:7px;color:white;background:#17221fe0;font:600 12px Arial}
+#right{left:auto;right:18px}
+figcaption{padding:14px 2px 0;font-size:13px;color:#606157}
+#name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+figcaption button{font-size:13px;padding:4px;white-space:nowrap}
+aside,dialog{background:#fffefa;border:1px solid var(--line);border-radius:18px;padding:25px}
+.primary{width:100%;background:var(--ink);color:white;height:53px;border-radius:10px;font-size:16px}
+#save{background:var(--hot);color:#191810;margin-top:19px}
+small{display:block;text-align:center;font-size:12px;color:#68695f;margin-top:11px}
+hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+strong,label{font-size:14px;font-weight:600}
+.scales{display:flex;gap:10px;margin:11px 0 22px}
+.scales button{border:1px solid var(--line);border-radius:10px;flex:1;height:57px;font-size:22px;letter-spacing:-1px}
+.scales [aria-pressed=true]{background:#fff0e7;border-color:#ef5a22;box-shadow:inset 0 0 0 1px #ef5a22}
+.scales svg{width:17px}
+#sharp{width:100%;accent-color:var(--ink);margin:13px 0 20px;cursor:pointer}
+output,#size{font:13px monospace}
+select{border:1px solid var(--line);padding:8px;border-radius:7px;font-size:14px}
+footer{border-top:1px solid var(--line);margin-top:38px;padding:22px 0 35px;font-size:13px}
+dialog{width:min(430px,92%);color:inherit;line-height:1.55}
+dialog::backdrop{background:#16191077}
+h2{margin:0;letter-spacing:-1px}
+.drag #stage{outline:4px dashed var(--hot)}
+#status:empty{display:none}
+#status{font-size:13px;line-height:1.45;margin:12px 0 0}
+@media(max-width:820px){
+.workspace{grid-template-columns:1fr;gap:16px}
+header{height:65px}.intro{margin:24px 0 18px}.intro div{display:none}
+#stage{min-height:0;flex:auto;aspect-ratio:1.53}
+aside{padding:18px}.tag{top:10px;left:10px;padding:6px 9px}#right{right:10px}
+footer{margin-top:22px;font-size:12px}.brand{font-size:23px}
+hr{margin:16px 0}.scales{margin-bottom:16px}
+}
+</style>
+<header><div class="brand"><svg viewBox="0 0 32 32"><path d="M1 31V18h6v7h7v6zm0-16V9h22v22h-6V15zM1 6V0h31v31h-6V6z"/></svg>Grainlift</div>
+<button onclick="document.querySelector('dialog').showModal()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3h.01"/></svg>How it works</button></header>
+<main>
+<div class="row intro"><h1>Photo upscaler<span>.</span></h1><div class="flex sub"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Photos stay on your device</div></div>
+<div class="workspace">
+<figure>
+<div id="stage" class="sample">
+<canvas id="before"></canvas><canvas id="after"></canvas>
+<span class="tag">Original</span><span class="tag" id="right">2× Upscaled</span>
+<div id="divider"><b><svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4"/></svg></b></div>
+<input type="range" id="split" aria-label="Compare original and upscaled image" value="48">
+</div>
+<figcaption class="row"><span id="name"></span><button id="view">Zoom in ＋</button></figcaption>
+</figure>
+<aside>
+<input type="file" hidden id="file" accept="image/png,image/jpeg,image/webp">
+<button class="primary" id="open"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Choose photo</button>
+<small>Drop or paste a JPG, PNG or WebP</small>
+<hr>
+<strong>Scale factor</strong>
+<div class="scales"><button aria-pressed="true" data-scale="2"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M8 5h11v11"/></svg>2×</button><button aria-pressed="false" data-scale="4"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M8 5h11v11M5 11v8h8"/></svg>4×</button></div>
+<div class="row"><label for="sharp">Sharpness</label><output id="amount">35%</output></div>
+<input type="range" id="sharp" value="35">
+<div class="row"><label for="format">File format</label><select id="format"><option>PNG</option><option>JPEG</option></select></div>
+<hr>
+<div class="row"><strong>Output size</strong><span id="size"></span></div>
+<button class="primary" id="save" disabled><svg viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Download image</button>
+<p role="status" id="status"></p>
+</aside></div>
+</main>
+<footer><span>Made by Daitoful</span><a href="https://github.com/DaitofulCreator/grainlift">View on GitHub ↗</a></footer>
+<dialog><div class="row"><h2>How it works</h2><form method="dialog"><button aria-label="Close">✕</button></form></div>
+<p>Choose a photo or try the sample. Doubling each side gives you four times the pixels. At 4× you get sixteen times the pixels.</p>
+<p>Grainlift uses bicubic interpolation. Sharpness adds edge contrast. Lower it if you see halos. The divider compares the original pixel grid with the smoothed result.</p>
+<p>Processing stays on your device. Output is limited to 64 MP and 16,384 pixels per side. Choose PNG to keep transparency. JPEG uses a white background.</p></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const src=$('before'),dst=$('after'),save=$('save'),stage=$('stage');
+let scale=2, title='Sample • Alpine dusk', job=0, timer, zoom=false;
+const statusText=text=>$('status').textContent=text;
+function sample(){
+ src.width=336;src.height=212;
+ const c=src.getContext('2d');
+ let seed=255;
+ const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
+ function poly(color,...pts){
+  c.fillStyle=color;c.beginPath();
+  for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);
+  c.closePath();c.fill();
+ }
+ const sky=c.createLinearGradient(0,0,0,132);
+ sky.addColorStop(0,'#ff7042');sky.addColorStop(1,'#ffdb93');
+ c.fillStyle=sky;c.fillRect(0,0,336,212);
+ c.fillStyle='#fff2bb';c.beginPath();c.arc(216,68,39,0,7);c.fill();
+ for(let i=0;i<24;i++){
+  let x=rnd()*370-55,y=rnd()*72+18;
+  poly('#ffe5a769',x,y,x+26,y-rnd()*2,x+69,y);
+ }
+ poly('#de7051',0,89,43,64,80,87,107,77,165,99,192,82,224,96,279,58,321,79,336,63,336,150,0,150);
+ poly('#486065',0,104,54,78,69,82,118,34,134,58,144,61,168,88,179,83,219,111,256,83,269,87,313,59,336,75,336,146,0,146);
+ poly('#ffc284',118,34,134,58,144,61,168,88,143,73,137,76,123,57,128,74,114,56,101,71,106,54,87,65);
+ poly('#f28d61',118,34,116,49,124,66,114,56,101,71,106,54,87,65);
+ poly('#263f47',0,75,38,87,54,103,94,113,139,128,195,137,254,104,286,99,336,74,336,152,0,152);
+ function pine(x,y,h,color){
+  c.fillStyle=color;c.fillRect(x-h*.012,y-h,h*.024,h);
+  for(let j=1;j<=10;j++){
+   let t=y-h+h*j*.085,w=h*(.01+.013*j)*(.7+.5*rnd());
+   poly(color,x,t-h*.14,x-w,t+h*.06,x,t,x+w,t+h*.05);
+  }
+ }
+ for(let x=0;x<336;x++)pine(x,141,4+rnd()*12+Math.pow(Math.abs(x-181)/181,2)*44,'#123439');
+ c.fillStyle='#438887';c.fillRect(0,140,336,72);
+ for(let i=0;i<680;i++){
+  let x=rnd()*336,y=140+rnd()*72;
+  c.fillStyle=Math.abs(x-202)<rnd()*55?'#ffbd76':rnd()<.5?'#92b59c':'#24545a';
+  c.fillRect(x,y,rnd()*22,.75);
+ }
+ poly('#122f33',0,135,97,137,157,147,104,152,0,161);
+ poly('#122f33',336,133,215,140,243,144,336,149);
+ for(let x=0;x<102;x+=3)pine(x,145,14+rnd()*47,'#102e31');
+ c.fillStyle='#ce4826';c.fillRect(87,122,44,21);
+ poly('#ff8042',110,143,110,122,121,109,132,122,132,143);
+ poly('#291f24',74,125,88,107,122,107,109,125);
+ poly('#ffe6a0',74,125,87,106,122,106,136,125,132,125,121,109,109,125,104,125,116,110,88,110);
+ c.fillStyle='#442728';c.fillRect(117,128,7,15);c.fillRect(95,100,4,9);
+ c.fillStyle='#ffda71';for(let x of [89,97,105,119])c.fillRect(x,x===119?117:130,4,5);
+ poly('#0a2429',0,161,109,193,186,209,254,177,336,153,336,212,0,212);
+ for(let i=0;i<48;i++){
+  let x=rnd()*360-12;
+  pine(x,221,(.25+rnd())*Math.pow(Math.abs(x-157)/167,2)*146+12,'#0a2429');
+ }
+ for(let i=0;i<6;i++){
+  let x=166+rnd()*59,y=30+rnd()*39;
+  poly('#2a3739',x-4,y-2,x,y,x+4,y-2,x,y+1.5);
+ }
+}
+// Precompute a four-tap cubic kernel for each output coordinate.
+function axis(n,k,tension){
+ const index=new Int32Array(n*k*4),weight=new Float32Array(index.length);
+ for(let i=0;i<n*k;i++){
+  const p=(i+.5)/k-.5,base=Math.floor(p),t=p-base,u=1-t;
+  for(let j=0;j<4;j++) index[4*i+j]=Math.min(n-1,Math.max(0,base+j-1));
+  weight.set([-tension*t*u*u,u*u*(1+2*t)+tension*t*t*u,
+   t*t*(1+2*u)+tension*t*u*u,-tension*t*t*u],4*i);
+ }
+ return {index,weight};
+}
+const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
+async function render(id){
+ const w=src.width,h=src.height,k=scale,W=w*k,H=h*k;
+ if(W*H>64000000||Math.max(W,H)>16384){
+  statusText(k===4?'Too large for 4×. Try 2× or choose a smaller photo.':'Choose a smaller photo for this scale.');
+  return;
+ }
+ const data=src.getContext('2d').getImageData(0,0,w,h).data;
+ const a=.5+Number($('sharp').value)*.007;
+ const X=axis(w,k,a),Y=axis(h,k,a);
+ dst.width=W;dst.height=H;
+ const context=dst.getContext('2d'),stride=W*4;
+ const strip=context.createImageData(W,32);
+ // Cache only four horizontally resampled rows in premultiplied RGBA.
+ const rows=Array.from({length:4},()=>new Float32Array(stride));
+ const keys=[-1,-1,-1,-1];
+ function row(y){
+  const slot=y%4,r=rows[slot];
+  if(keys[slot]===y)return r;
+  keys[slot]=y;r.fill(0);
+  for(let p=0;p<stride;p+=4){
+   for(let j=p;j<p+4;j++){
+    const q=4*(w*y+X.index[j]),alpha=X.weight[j]*data[q+3];
+    r[p]+=data[q]*alpha;r[p+1]+=data[q+1]*alpha;
+    r[p+2]+=data[q+2]*alpha;r[p+3]+=alpha;
+   }
+  }
+  return r;
+ }
+ let last=performance.now();
+ for(let y=0;y<H;y++){
+  const p=y*4,b=Y.weight;
+  const r0=row(Y.index[p]),r1=row(Y.index[p+1]),r2=row(Y.index[p+2]),r3=row(Y.index[p+3]);
+  const out=strip.data,offset=y%32*stride;
+  for(let i=0;i<stride;i+=4){
+   const alpha=r0[i+3]*b[p]+r1[i+3]*b[p+1]+r2[i+3]*b[p+2]+r3[i+3]*b[p+3];
+   out[offset+i+3]=alpha;
+   for(let j=i;j<i+3;j++)out[offset+j]=alpha>.5?(r0[j]*b[p]+r1[j]*b[p+1]+r2[j]*b[p+2]+r3[j]*b[p+3])/alpha:0;
+  }
+  if(y%32===31||y===H-1){
+   context.putImageData(strip,0,y-y%32);
+   if(performance.now()-last>40){
+    statusText('Upscaling… '+Math.floor(y/H*100)+'%');
+    await pause();if(id!==job)return;last=performance.now();
+   }
+  }
+ }
+ statusText('');save.disabled=false;
+}
+function refresh(){
+ const id=++job;
+ clearTimeout(timer);save.disabled=true;
+ $('name').textContent=title+'  ·  '+src.width+' × '+src.height;
+ $('size').textContent=src.width*scale+' × '+src.height*scale+' px';
+ $('right').textContent=scale+'× Upscaled';
+ $('amount').value=$('sharp').value+'%';
+ statusText('Preparing preview…');
+ dst.width=1;
+ timer=setTimeout(()=>render(id).catch(()=>{if(job===id)statusText('Insufficient memory. Try a smaller image.')}),100);
+}
+let loadId=0;
+async function load(file){
+ if(!file)return;
+ const id=++loadId;
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
+  statusText('Choose a JPG, PNG or WebP photo.');return;
+ }
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  if(id!==loadId)return;
+  if(img.width*img.height>16000000||Math.max(img.width,img.height)>8192){
+   statusText('Photo too large. Use up to 16 MP and 8,192 px per side.');return;
+  }
+  src.width=img.width;src.height=img.height;
+  src.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0);
+  stage.classList.remove('sample');setZoom(false);
+  title=file.name;refresh();
+ }catch{statusText('Could not open that photo. Try another file.')}
+ finally{URL.revokeObjectURL(url)}
+}
+$('open').onclick=()=>$('file').click();
+$('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
+document.onpaste=e=>load(e.clipboardData.files[0]);
+document.ondragover=e=>{e.preventDefault();document.body.classList.add('drag')};
+document.ondragleave=()=>document.body.classList.remove('drag');
+document.ondrop=e=>{e.preventDefault();document.ondragleave();load(e.dataTransfer.files[0])};
+$('split').oninput=e=>stage.style.setProperty('--cut',e.target.value+'%');
+function setZoom(value){
+ zoom=value;
+ for(const canvas of [src,dst]){
+  canvas.style.width=canvas.style.height=zoom?'200%':'100%';
+  canvas.style.left=canvas.style.top=zoom?'-50%':'0';
+ }
+ $('view').textContent=zoom?'Fit image −':'Zoom in ＋';
+}
+$('view').onclick=()=>setZoom(!zoom);
+$('sharp').oninput=refresh;
+const choices=document.querySelectorAll('[data-scale]');
+for(const button of choices)button.onclick=()=>{
+ scale=Number(button.dataset.scale);
+ for(const item of choices)item.setAttribute('aria-pressed',item===button);
+ refresh();
+};
+save.onclick=async()=>{
+ const id=job,jpeg=$('format').value==='JPEG';
+ save.disabled=true;statusText('Encoding image…');
+ try{
+  const c=dst.getContext('2d');
+  if(jpeg){
+   c.save();c.globalCompositeOperation='destination-over';c.fillStyle='white';
+   c.fillRect(0,0,dst.width,dst.height);c.restore();
+  }
+  const blob=await new Promise(resolve=>dst.toBlob(resolve,jpeg?'image/jpeg':'image/png',.96));
+  if(id!==job)return;
+  if(!blob)throw Error();
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download=(stage.classList.contains('sample')?'alpine-dusk':title.replace(/\.[^.]+$/,''))+'-'+scale+'x.'+(jpeg?'jpg':'png');
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+  if(jpeg)refresh();else{save.disabled=false;statusText('')}
+ }catch{if(id===job){save.disabled=false;statusText('Export failed. Try a smaller size.')}}
+};
+sample();refresh();
+</script>
+</html>
